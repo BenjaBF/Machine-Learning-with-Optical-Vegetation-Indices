@@ -1,87 +1,37 @@
-import streamlit as st
-import numpy as np
+import matplotlib.pyplot as plt
 import pandas as pd
-import matplotlib.pylab as plt
 import seaborn as sns
-from rasterio.plot import show
+import streamlit as st
 
-#Normalized difference vegetation index (NDVI)
-@st.cache_data
-def calcular_ndvi(r_array, nir_array):
-    ndvi = (nir_array - r_array)/(nir_array + r_array)
-    ndvi_df = pd.DataFrame(ndvi)
-    return ndvi_df
+from vegetation_indices.indices import difference, normalized_difference
 
-#Difference Vegetation Index (DVI)
-@st.cache_data
-def calcular_dvi(r_array, nir_array):
-    dvi = nir_array - r_array
-    dvi_df = pd.DataFrame(dvi)
-    return dvi_df
+st.title("Calculadora de índices vegetativos")
 
-#Green Normalized Difference Vegetation Index (GNDVI)
-@st.cache_data
-def calcular_gndvi(g_array, nir_array):
-    gndvi = (nir_array - g_array)/(nir_array + g_array)
-    gndvi_df = pd.DataFrame(gndvi)
-    return gndvi_df
+if not all(band in st.session_state for band in ("red", "green", "nir")):
+    st.info("Primero carga las capas roja, verde e infrarroja en la página principal.")
+    st.stop()
 
-st.markdown("# Calculadora de Indices Vegetativos")
-st.sidebar.markdown("# Calculadora de Índices Vegetativos")
+red = st.session_state.red
+green = st.session_state.green
+nir = st.session_state.nir
+if red.shape != green.shape or red.shape != nir.shape:
+    st.error("Las tres capas deben estar alineadas y tener las mismas dimensiones.")
+    st.stop()
 
+for name, calculation, visible, palette in (
+    ("NDVI", normalized_difference, red, "RdYlGn"),
+    ("DVI", difference, red, "RdYlGn"),
+    ("GNDVI", normalized_difference, green, "Greens"),
+):
+    if st.button(f"Calcular {name}"):
+        st.session_state[name.lower()] = pd.DataFrame(calculation(nir, visible))
+        st.session_state.pop("df_km", None)
 
-#Load dataframes from loaded rasters
-banda_roja = st.session_state.red.read(1)
-banda_verde = st.session_state.green.read(1)
-banda_nir = st.session_state.nir.read(1)
-
-#Create arrays with the values of every image as floats for calculations.
-r_array = np.array(banda_roja)
-r_array = r_array.astype(float)
-g_array = np.array(banda_verde)
-g_array = g_array.astype(float)
-nir_array = np.array(banda_nir)
-nir_array = nir_array.astype(float)
-
-
-#Calculating first index: NDVI and saving it as a dataframe for easier manipulation.
-if st.button("Calcular NDVI"):
-    st.subheader("Dataframe NDVI")
-    ndvi_df = calcular_ndvi(r_array, nir_array)
-    st.session_state.ndvi = ndvi_df
-    ndvi_df
-    #Plotting NDVI
-    st.subheader("Gráfica NDVI")
-    fig, ax = plt.subplots()
-    sns.heatmap(st.session_state.ndvi, cmap='RdYlGn', vmin = 0, vmax = 1)
-    plt.title("NDVI")
-    st.pyplot(fig)
-
-if st.button("Calcular DVI"):
-    st.subheader("Dataframe DVI")
-    dvi_df = calcular_dvi(r_array, nir_array)
-    st.session_state.dvi = dvi_df
-    dvi_df
-    #Plotting NDVI
-    st.subheader("DVI")
-    fig, ax = plt.subplots()
-    sns.heatmap(st.session_state.dvi, cmap='RdYlGn', vmin = 0, vmax = 1)
-    plt.title("Gráfica DVI")
-    st.pyplot(fig)
-
-if st.button("Calcular GNDVI"):
-    st.subheader("Dataframe GNDVI")
-    gndvi_df = calcular_gndvi(g_array, nir_array)
-    st.session_state.gndvi = gndvi_df
-    gndvi_df
-    #Plotting NDVI
-    st.subheader("GNDVI")
-    fig, ax = plt.subplots()
-    sns.heatmap(st.session_state.gndvi, cmap="Greens", vmin = 0, vmax = 1)
-    plt.title("Gráfica GNDVI")
-    st.pyplot(fig)
-
-
-
-
-
+    if name.lower() in st.session_state:
+        with st.expander(name):
+            values = st.session_state[name.lower()]
+            st.dataframe(values)
+            fig, ax = plt.subplots()
+            sns.heatmap(values, cmap=palette, vmin=0, vmax=1, ax=ax)
+            st.pyplot(fig)
+            plt.close(fig)

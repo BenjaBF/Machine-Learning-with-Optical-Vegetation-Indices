@@ -1,1 +1,4 @@
 /Machine Learning with Optical Vegetation Indices.code-workspace
+.venv/
+__pycache__/
+.ipynb_checkpoints/

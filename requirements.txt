@@ -1,5 +1,4 @@
 streamlit
-gdown
 pillow
 matplotlib
 scikit-learn
